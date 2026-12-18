@@ -29,3 +29,9 @@
 * `WinProjects/Fople` — Windows WPF 앱 (.NET 8)
 * `WinProjects/FopleOrderTest` — 셔플/재생 순서 검증 테스트
 * `AndroidProjects/FMPlayer` — Android 앱 (Kotlin, Jetpack Compose, Media3)
+
+---
+
+## 개발 참고
+
+* 이 프로젝트는 기획·구현·검토 과정에서 **AI(인공지능) 도구를 활용하여 개발**되었습니다.
