@@ -1,0 +1,41 @@
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vs/
+.idea/
+*.user
+*.suo
+
+# Secrets / Signing keys
+AndroidProjects/FopleKeys/
+*.jks
+*.keystore
+keystore.properties
+
+# Unrelated & store-submission folders
+Backup/
+Mtube/
+WinProjects/LlmTranslate/
+WinProjects/FopleTest*/
+WinProjects/FopleBuild/
+WinProjects/FopleShot/
+WinProjects/FopleStore/
+AndroidProjects/FopleRelease/
+
+# Build outputs & packages
+**/bin/
+**/obj/
+**/.gradle/
+**/build/
+**/.cxx/
+WinProjects/FopleStore/layout/
+*.apk
+*.aab
+*.msix
+*.msixbundle
+*.appx
+
+# Local machine config
+AndroidProjects/FMPlayer/local.properties
+*.tmp
+*.log

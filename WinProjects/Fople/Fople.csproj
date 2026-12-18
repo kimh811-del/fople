@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <!-- 시스템 트레이 아이콘(NotifyIcon)에만 쓴다 -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>Fople</AssemblyName>
+    <RootNamespace>Fople</RootNamespace>
+    <Version>0.1.0</Version>
+    <ApplicationIcon>Assets\fople.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- WPF와 WinForms의 같은 이름(Button, MessageBox 등) 충돌을 막는다 -->
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\fople.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- 메모리를 아끼는 쪽으로 정리하도록 런타임에 알려 준다 (0~9, 클수록 적극적) -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="TagLibSharp" Version="2.3.0" />
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+  </ItemGroup>
+
+</Project>

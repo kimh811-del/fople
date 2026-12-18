@@ -1,0 +1,74 @@
+<resources>
+    <string name="app_name">FOPLE</string>
+
+    <!-- 메인 화면 -->
+    <string name="add_folder_prompt">Add a folder to play</string>
+    <string name="no_music">No music files in the folders</string>
+    <string name="folder_list">Folder list</string>
+    <string name="status_no_folder">NO FOLDER</string>
+    <string name="status_preset">%1$s · %2$d songs</string>
+    <string name="status_folders">%1$d folders · %2$d songs</string>
+    <string name="status_folders_part">%1$d/%2$d folders · %3$d/%4$d songs</string>
+    <string name="solo_play">Play only this folder</string>
+    <string name="songs_count">%1$d songs</string>
+    <string name="internal_storage">Internal storage</string>
+
+    <!-- 재생 버튼 -->
+    <string name="cd_shuffle">Shuffle</string>
+    <string name="cd_prev">Previous</string>
+    <string name="cd_next">Next</string>
+    <string name="cd_play">Play</string>
+    <string name="cd_pause">Pause</string>
+    <string name="cd_play_pause">Play/Pause</string>
+    <string name="cd_repeat">Repeat</string>
+    <string name="cd_album_art">Album art</string>
+
+    <!-- 폴더 목록 -->
+    <string name="no_folders">No folders added.</string>
+    <string name="reading_folders">Reading folders…</string>
+    <string name="long_press_hint">Tap: toggle · Swipe right: play only this folder · Long-press: toggle its own songs (when it has subfolders). A mint name means its songs are included</string>
+    <string name="add_folder">+ Add folder</string>
+    <string name="remove">Remove</string>
+    <string name="save_combo">Save combination</string>
+    <string name="sort">Sort</string>
+    <string name="sort_name">By name</string>
+    <string name="sort_newest">Newest first</string>
+    <string name="group_by_folder">Group by folder</string>
+    <string name="normalize_volume">Even out volume between songs</string>
+    <string name="fold_all">▸ Fold all</string>
+    <string name="unfold_all">▾ Unfold all</string>
+    <string name="hidden_hint">Tap or swipe up to show the list</string>
+    <string name="hide_list">✕ Hide list</string>
+    <string name="close">Close</string>
+
+    <!-- 조합 -->
+    <string name="preset_name_title">Combination name</string>
+    <string name="preset_name_hint">e.g. Workout</string>
+    <string name="preset_delete_title">Delete combination</string>
+    <string name="preset_delete_msg">Delete the \"%1$s\" combination? Your folders and music files are not affected.</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete">Delete</string>
+
+    <!-- 곡 제외 -->
+    <string name="track_options">Track options</string>
+    <string name="exclude_track">Exclude from playback</string>
+    <string name="include_track">Include in playback</string>
+    <string name="excluded_tracks_btn">Excluded (%1$d)</string>
+    <string name="excluded_tracks_title">Excluded tracks</string>
+    <string name="no_excluded_tracks">No excluded tracks.</string>
+    <string name="restore">Restore</string>
+    <string name="restore_all">Restore all</string>
+
+    <!-- 취침 타이머 -->
+    <string name="cd_sleep_timer">Sleep timer</string>
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="sleep_hint">Fades out and pauses when time is up (one-shot)</string>
+    <string name="sleep_start">Start timer</string>
+    <string name="sleep_cancel">Cancel timer</string>
+    <string name="sleep_extend">+10 min</string>
+    <string name="sleep_hours">h</string>
+    <string name="sleep_minutes">m</string>
+    <string name="sleep_preset_min">%1$dm</string>
+    <string name="sleep_preset_hr">%1$dh</string>
+</resources>

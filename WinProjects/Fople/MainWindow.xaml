@@ -1,0 +1,277 @@
+﻿<Window x:Class="Fople.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Fople"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="FOPLE" Width="480" Height="840" MinWidth="480" MaxWidth="480" MinHeight="520"
+        WindowStyle="None" ResizeMode="CanResize" Icon="Assets/fople.ico"
+        Background="{StaticResource AppBg}"
+        KeyDown="Window_KeyDown" Closing="Window_Closing" PreviewMouseWheel="Window_PreviewMouseWheel">
+
+    <!-- 기본 제목 표시줄을 없애고, 가로 폭은 고정 (세로만 늘릴 수 있다) -->
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="0" ResizeBorderThickness="5" GlassFrameThickness="0"
+                            CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </shell:WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <!-- 폴더 머리글 줄 -->
+        <DataTemplate DataType="{x:Type local:HeaderRow}">
+            <Border Background="#59000000" Padding="16,8">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Foreground="#D97CF29A" FontFamily="Consolas" FontSize="12"
+                               TextTrimming="CharacterEllipsis">
+                        <Run Text="{Binding Arrow, Mode=OneWay}"/>
+                        <Run Text="{Binding Name, Mode=OneWay}"/>
+                    </TextBlock>
+                    <TextBlock Grid.Column="1" Text="{Binding Count}" Foreground="#80E8F0E8"
+                               FontFamily="Consolas" FontSize="12"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- 곡 줄 -->
+        <DataTemplate DataType="{x:Type local:Track}">
+            <Border x:Name="B" Background="Transparent" Padding="16,7">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="38"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="N" Text="{Binding DisplayNo}" Foreground="#73E8F0E8"
+                               FontFamily="Consolas" FontSize="11" VerticalAlignment="Center"/>
+                    <!-- 앨범 썸네일 (없으면 음표) -->
+                    <Border Grid.Column="1" Width="46" Height="46" CornerRadius="8" Background="#1C231C"
+                            Margin="0,0,12,0">
+                        <Grid>
+                            <TextBlock Text="&#x266A;" Foreground="#59E8F0E8" FontSize="20"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Border CornerRadius="8" Background="{Binding ThumbBrush}"/>
+                        </Grid>
+                    </Border>
+                    <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                        <TextBlock x:Name="T" Text="{Binding Title}" FontSize="15" Foreground="{StaticResource TextMain}"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="A" Text="{Binding Artist}" FontSize="12" Foreground="#8CE8F0E8"
+                                   TextTrimming="CharacterEllipsis">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding HasArtist}" Value="False">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding Excluded}" Value="True">
+                    <Setter TargetName="B" Property="Opacity" Value="0.32"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Playing}" Value="True">
+                    <Setter TargetName="B" Property="Background" Value="#247CF29A"/>
+                    <Setter TargetName="N" Property="Foreground" Value="{StaticResource LcdGreen}"/>
+                    <Setter TargetName="T" Property="Foreground" Value="{StaticResource LcdGreen}"/>
+                    <Setter TargetName="T" Property="FontWeight" Value="Bold"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <!-- 줄 하나: 선택 색 없이 내용만 -->
+        <Style x:Key="RowItem" TargetType="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="Hover" Background="Transparent">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Hover" Property="Background" Value="#14FFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <EventSetter Event="PreviewMouseLeftButtonDown" Handler="Row_Down"/>
+            <EventSetter Event="MouseLeave" Handler="Row_Leave"/>
+            <EventSetter Event="MouseLeftButtonUp" Handler="Row_Click"/>
+            <EventSetter Event="MouseRightButtonUp" Handler="Row_RightClick"/>
+        </Style>
+
+    </Window.Resources>
+
+    <Grid ClipToBounds="True">
+        <!-- ── 커버 배경: 흐린 바탕 + 가운데 선명한 커버 ── -->
+        <!-- 흐린 바탕은 곡이 바뀔 때 작은 그림으로 한 번만 만들어 둔다 (실시간 흐림 효과를 쓰지 않아 구형 PC에서도 가볍다) -->
+        <Image x:Name="BgImage" Stretch="UniformToFill" Opacity="0" RenderOptions.BitmapScalingMode="Linear"/>
+        <Image x:Name="FrontImage" Stretch="Uniform" Opacity="0" Margin="24" RenderOptions.BitmapScalingMode="HighQuality"/>
+        <Rectangle x:Name="Scrim" Fill="Black" Opacity="0.22" IsHitTestVisible="False"/>
+
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <!-- 상단 -->
+            <!-- 이 영역을 잡고 끌면 창이 움직인다 -->
+            <Grid Grid.Row="0" Margin="18,8,6,8" Background="Transparent" MouseLeftButtonDown="TopBar_MouseDown">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="AppTitle" Text="FOPLE" Foreground="{StaticResource LcdGreen}"
+                               FontFamily="Consolas" FontWeight="Bold" FontSize="18"/>
+                    <TextBlock x:Name="StatusText" Foreground="#99E8F0E8" FontFamily="Consolas" FontSize="11"
+                               TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                    <Button x:Name="SleepBtn" Style="{StaticResource IconBtn}" Height="40" Padding="8,0" Click="Sleep_Click">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock x:Name="SleepGlyph" Style="{StaticResource GlyphText}" Text="&#xE916;" FontSize="15" Foreground="#B3E8F0E8"/>
+                            <TextBlock x:Name="SleepText" Foreground="{StaticResource LcdGreen}" FontFamily="Consolas" FontSize="11"
+                                       VerticalAlignment="Center" Margin="4,0,0,0" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource IconBtn}" Width="40" Height="40" Click="Folders_Click">
+                        <TextBlock Style="{StaticResource GlyphText}" Text="&#xE8B7;" Foreground="{StaticResource LcdGreen}"/>
+                    </Button>
+                    <Button Style="{StaticResource IconBtn}" Width="40" Height="40" Click="Minimize_Click">
+                        <TextBlock Style="{StaticResource GlyphText}" Text="&#xE921;" FontSize="12" Foreground="#B3E8F0E8"/>
+                    </Button>
+                    <Button Style="{StaticResource IconBtn}" Width="40" Height="40" Click="Close_Click">
+                        <TextBlock Style="{StaticResource GlyphText}" Text="&#xE8BB;" FontSize="12" Foreground="#B3E8F0E8"/>
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <!-- 가운데: 목록 숨김일 때는 커버만, 클릭하면 노래 목록 -->
+            <Grid Grid.Row="1">
+                <Border x:Name="HiddenLayer" Background="#01000000" Cursor="Hand"
+                        MouseLeftButtonUp="Hidden_Click">
+                    <Grid>
+                        <StackPanel x:Name="EmptyPanel" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                    Visibility="Collapsed">
+                            <TextBlock x:Name="EmptyText" Foreground="#B3E8F0E8" FontSize="15"
+                                       HorizontalAlignment="Center"/>
+                            <Button x:Name="EmptyBtn" Margin="0,14,0,0" HorizontalAlignment="Center"
+                                    Click="Folders_Click"/>
+                        </StackPanel>
+                        <TextBlock x:Name="HintText" VerticalAlignment="Bottom" HorizontalAlignment="Center"
+                                   Margin="0,0,0,8" Foreground="#59E8F0E8" FontFamily="Consolas" FontSize="11"/>
+                    </Grid>
+                </Border>
+
+                <Grid x:Name="ListLayer" Visibility="Collapsed" Background="Transparent"
+                      MouseLeftButtonUp="ListLayer_Click">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <Grid Background="#73000000">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="FoldBtn" Background="Transparent" Foreground="#D97CF29A"
+                                FontFamily="Consolas" FontSize="12" Padding="0,10" Click="FoldAll_Click"/>
+                        <Button x:Name="HideBtn" Grid.Column="1" Background="Transparent" Foreground="#D97CF29A"
+                                FontFamily="Consolas" FontSize="12" Padding="0,10" Click="HideList_Click"/>
+                    </Grid>
+                    <ListBox x:Name="RowList" Grid.Row="1" Background="Transparent" BorderThickness="0"
+                             ItemContainerStyle="{StaticResource RowItem}"
+                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             VirtualizingPanel.IsVirtualizing="True"
+                             VirtualizingPanel.VirtualizationMode="Recycling"
+                             VirtualizingPanel.ScrollUnit="Pixel"/>
+                </Grid>
+            </Grid>
+
+            <!-- 조작부: 왼쪽에 제목/진행바/버튼, 맨 오른쪽에 세로 볼륨 -->
+            <Border Grid.Row="2" Margin="10,6,10,10" Padding="14,10,10,10" CornerRadius="16"
+                    Background="#1A0A0D0A" BorderBrush="#4D7CF29A" BorderThickness="1">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0">
+                        <TextBlock x:Name="NowTitle" Text="- - -" Foreground="{StaticResource LcdGreen}"
+                                   FontFamily="Consolas" FontWeight="Bold" FontSize="16"
+                                   TextTrimming="CharacterEllipsis"/>
+                        <Grid Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="46"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="46"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="PosText" Text="0:00" Foreground="{StaticResource LcdGreen}"
+                                       FontFamily="Consolas" FontSize="12" VerticalAlignment="Center"/>
+                            <Slider x:Name="SeekBar" Grid.Column="1" Style="{StaticResource LcdSlider}"
+                                    Minimum="0" Maximum="1" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="DurText" Grid.Column="2" Text="0:00" Foreground="#B3E8F0E8"
+                                       FontFamily="Consolas" FontSize="12" TextAlignment="Right"
+                                       VerticalAlignment="Center"/>
+                        </Grid>
+                        <!-- 버튼 5개를 같은 칸 폭으로 고정 -->
+                        <UniformGrid Columns="5" Margin="0,6,0,0">
+                            <Button Style="{StaticResource IconBtn}" Click="Shuffle_Click"
+                                    HorizontalAlignment="Center">
+                                <TextBlock x:Name="ShuffleGlyph" Style="{StaticResource GlyphText}" Text="&#xE8B1;"/>
+                            </Button>
+                            <Button Style="{StaticResource IconBtn}" Click="Prev_Click" HorizontalAlignment="Center">
+                                <TextBlock Style="{StaticResource GlyphText}" Text="&#xE892;" FontSize="22"/>
+                            </Button>
+                            <Button Style="{StaticResource PlayBtn}" Click="Play_Click" HorizontalAlignment="Center">
+                                <TextBlock x:Name="PlayGlyph" Style="{StaticResource GlyphText}" Text="&#xE768;"
+                                           FontSize="24" Foreground="#06210F"/>
+                            </Button>
+                            <Button Style="{StaticResource IconBtn}" Click="Next_Click" HorizontalAlignment="Center">
+                                <TextBlock Style="{StaticResource GlyphText}" Text="&#xE893;" FontSize="22"/>
+                            </Button>
+                            <Button Style="{StaticResource IconBtn}" Click="Repeat_Click" HorizontalAlignment="Center">
+                                <TextBlock x:Name="RepeatGlyph" Style="{StaticResource GlyphText}" Text="&#xE8EE;"/>
+                            </Button>
+                        </UniformGrid>
+                    </StackPanel>
+
+                    <!-- 세로 볼륨: 제목 줄 높이부터 아래까지 -->
+                    <Grid Grid.Column="1" Margin="12,0,0,0" Width="26">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource GlyphText}" Text="&#xE767;" FontSize="14"
+                                   Foreground="#99E8F0E8" Margin="0,2,0,6"/>
+                        <Slider x:Name="VolBar" Grid.Row="1" Style="{StaticResource LcdSliderV}"
+                                Minimum="0" Maximum="1" HorizontalAlignment="Center"
+                                ValueChanged="Vol_Changed"/>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- 볼륨을 바꿀 때 잠깐 보이는 표시 -->
+        <Border x:Name="VolToast" Opacity="0" IsHitTestVisible="False" HorizontalAlignment="Center"
+                VerticalAlignment="Top" Margin="0,70,0,0" Padding="16,8" CornerRadius="10"
+                Background="#D90A0D0A" BorderBrush="#807CF29A" BorderThickness="1">
+            <TextBlock x:Name="VolToastText" Foreground="{StaticResource LcdGreen}"
+                       FontFamily="Consolas" FontWeight="Bold" FontSize="16"/>
+        </Border>
+    </Grid>
+</Window>

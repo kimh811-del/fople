@@ -1,0 +1,74 @@
+<resources>
+    <string name="app_name">FOPLE</string>
+
+    <!-- 메인 화면 -->
+    <string name="add_folder_prompt">재생할 폴더를 추가하세요</string>
+    <string name="no_music">폴더에 음악 파일이 없습니다</string>
+    <string name="folder_list">폴더 목록</string>
+    <string name="status_no_folder">폴더 없음</string>
+    <string name="status_preset">%1$s · %2$d곡</string>
+    <string name="status_folders">폴더 %1$d · %2$d곡</string>
+    <string name="status_folders_part">폴더 %1$d/%2$d · %3$d/%4$d곡</string>
+    <string name="solo_play">이 폴더만 듣기</string>
+    <string name="songs_count">%1$d곡</string>
+    <string name="internal_storage">내장 저장소</string>
+
+    <!-- 재생 버튼 -->
+    <string name="cd_shuffle">셔플</string>
+    <string name="cd_prev">이전 곡</string>
+    <string name="cd_next">다음 곡</string>
+    <string name="cd_play">재생</string>
+    <string name="cd_pause">일시정지</string>
+    <string name="cd_play_pause">재생/일시정지</string>
+    <string name="cd_repeat">반복</string>
+    <string name="cd_album_art">앨범 커버</string>
+
+    <!-- 폴더 목록 -->
+    <string name="no_folders">추가된 폴더가 없습니다.</string>
+    <string name="reading_folders">폴더를 읽는 중…</string>
+    <string name="long_press_hint">탭: 선택/해제 · 오른쪽으로 밀기: 이 폴더만 듣고 재생 · 길게 누르기: 이 폴더의 곡만 켜고 끄기(하위 폴더가 있을 때). 이름이 민트색이면 이 폴더의 곡이 포함돼요</string>
+    <string name="add_folder">+ 폴더 추가</string>
+    <string name="remove">제거</string>
+    <string name="save_combo">조합 저장</string>
+    <string name="sort">정렬</string>
+    <string name="sort_name">이름순</string>
+    <string name="sort_newest">최신 파일순</string>
+    <string name="group_by_folder">폴더별로 구분 표시</string>
+    <string name="normalize_volume">곡마다 소리 크기 고르게</string>
+    <string name="fold_all">▸ 전체 접기</string>
+    <string name="unfold_all">▾ 전체 펴기</string>
+    <string name="hidden_hint">화면을 탭하거나 위로 밀면 목록이 나와요</string>
+    <string name="hide_list">✕ 목록 숨기기</string>
+    <string name="close">닫기</string>
+
+    <!-- 조합 -->
+    <string name="preset_name_title">조합 이름</string>
+    <string name="preset_name_hint">예: 운동용</string>
+    <string name="preset_delete_title">조합 삭제</string>
+    <string name="preset_delete_msg">\"%1$s\" 조합을 삭제할까요? 폴더와 음악 파일은 그대로예요.</string>
+    <string name="save">저장</string>
+    <string name="cancel">취소</string>
+    <string name="delete">삭제</string>
+
+    <!-- 곡 제외 -->
+    <string name="track_options">곡 설정</string>
+    <string name="exclude_track">이 곡 재생에서 제외</string>
+    <string name="include_track">제외 해제 (다시 듣기)</string>
+    <string name="excluded_tracks_btn">제외된 곡 (%1$d)</string>
+    <string name="excluded_tracks_title">제외된 곡</string>
+    <string name="no_excluded_tracks">제외된 곡이 없어요.</string>
+    <string name="restore">복원</string>
+    <string name="restore_all">모두 복원</string>
+
+    <!-- 취침 타이머 -->
+    <string name="cd_sleep_timer">취침 타이머</string>
+    <string name="sleep_timer">취침 타이머</string>
+    <string name="sleep_hint">시간이 지나면 서서히 줄어든 뒤 일시정지됩니다 (1회성)</string>
+    <string name="sleep_start">타이머 켜기</string>
+    <string name="sleep_cancel">타이머 끄기</string>
+    <string name="sleep_extend">+10분</string>
+    <string name="sleep_hours">시간</string>
+    <string name="sleep_minutes">분</string>
+    <string name="sleep_preset_min">%1$d분</string>
+    <string name="sleep_preset_hr">%1$d시간</string>
+</resources>
