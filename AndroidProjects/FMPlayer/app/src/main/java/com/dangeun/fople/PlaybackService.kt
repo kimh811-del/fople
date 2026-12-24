@@ -12,6 +12,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ShuffleOrder
 import androidx.media3.session.MediaSession
@@ -513,6 +514,29 @@ class PlaybackService : MediaSessionService() {
                         }
                     }
                     return super.onCustomCommand(session, controller, customCommand, args)
+                }
+
+                @androidx.annotation.OptIn(UnstableApi::class)
+                override fun onPlaybackResumption(
+                    mediaSession: MediaSession,
+                    controller: MediaSession.ControllerInfo
+                ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+                    val tracks = PlayerStore.loadTracks(this@PlaybackService)
+                    if (tracks.isEmpty()) {
+                        return Futures.immediateFailedFuture(UnsupportedOperationException("No tracks"))
+                    }
+                    val st = PlayerStore.loadState(this@PlaybackService)
+                    player.shuffleModeEnabled = st.shuffle
+                    player.repeatMode = st.repeat
+                    val found = st.id?.let { id -> tracks.indexOfFirst { it.id == id } } ?: -1
+                    val startIndex = if (found >= 0) found else if (st.shuffle) (0 until tracks.size).random() else 0
+                    val startPos = if (found >= 0) st.positionMs.coerceAtLeast(0L) else C.TIME_UNSET
+                    prevIndex = startIndex
+                    loadPlayed()
+                    val items = tracks.map { it.toMediaItem() }
+                    return Futures.immediateFuture(
+                        MediaSession.MediaItemsWithStartPosition(items, startIndex, startPos)
+                    )
                 }
             })
             .build()

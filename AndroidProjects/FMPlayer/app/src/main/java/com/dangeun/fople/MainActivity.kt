@@ -1,10 +1,12 @@
 package com.dangeun.fople
 
 import android.Manifest
+import android.app.SearchManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -157,6 +159,22 @@ class MainActivity : ComponentActivity() {
                 PlayerScreen(vm)
             }
         }
+        handleVoiceIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleVoiceIntent(intent)
+    }
+
+    private fun handleVoiceIntent(intent: Intent?) {
+        if (intent?.action != MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) return
+        val q = intent.getStringExtra(SearchManager.QUERY)
+            ?: intent.getStringExtra(MediaStore.EXTRA_MEDIA_TITLE)
+            ?: intent.getStringExtra(MediaStore.EXTRA_MEDIA_ARTIST)
+            ?: intent.getStringExtra(MediaStore.EXTRA_MEDIA_ALBUM)
+        vm.playFromSearch(q)
     }
 }
 

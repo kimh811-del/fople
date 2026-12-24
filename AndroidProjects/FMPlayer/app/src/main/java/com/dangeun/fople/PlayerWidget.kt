@@ -53,7 +53,8 @@ class PlayerWidget : AppWidgetProvider() {
                     c.mediaItemCount == 0 -> {
                         val tracks = PlayerStore.loadTracks(app)
                         if (tracks.isNotEmpty()) {
-                            c.setMediaItems(tracks.map { it.toMediaItem() }, 0, C.TIME_UNSET)
+                            val idx = if (c.shuffleModeEnabled) (0 until tracks.size).random() else 0
+                            c.setMediaItems(tracks.map { it.toMediaItem() }, idx, C.TIME_UNSET)
                             c.prepare()
                             c.play()
                         }

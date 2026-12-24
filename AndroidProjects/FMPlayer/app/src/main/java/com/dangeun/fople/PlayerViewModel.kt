@@ -130,6 +130,8 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         (prefs.getStringSet("known", emptySet()) ?: emptySet()).toSet()
 
     private var controller: MediaController? = null
+    private var pendingSearchQuery: String? = null
+    private var hasPendingSearch = false
     private val scanLock = Mutex()
     private var selectionDebounceJob: Job? = null
     private var coverJob: Job? = null
@@ -150,6 +152,12 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                 c.addListener(playerListener)
                 syncStateFromPlayer(c)
                 syncQueue()
+                if (hasPendingSearch) {
+                    val q = pendingSearchQuery
+                    hasPendingSearch = false
+                    pendingSearchQuery = null
+                    playFromSearch(q)
+                }
             }
         }, ContextCompat.getMainExecutor(app))
     }
@@ -777,7 +785,11 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     fun togglePlay() {
         val c = controller ?: return
         if (c.mediaItemCount == 0) {
-            if (playableTracks.isNotEmpty()) play(0)
+            val list = playableTracks
+            if (list.isNotEmpty()) {
+                val idx = if (c.shuffleModeEnabled) (0 until list.size).random() else 0
+                play(idx)
+            }
             return
         }
         if (c.isPlaying) {
@@ -786,6 +798,76 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             if (c.playbackState == Player.STATE_IDLE) c.prepare()
             c.play()
         }
+    }
+
+    /** AI/음성 비서(MEDIA_PLAY_FROM_SEARCH) 요청 처리: 프리셋 → 곡 제목/아티스트 → 폴더명 순으로 찾아 재생. */
+    fun playFromSearch(rawQuery: String?) {
+        val c = controller
+        if (c == null) {
+            hasPendingSearch = true
+            pendingSearchQuery = rawQuery
+            return
+        }
+        val q = rawQuery?.trim().orEmpty()
+        if (q.isEmpty()) {
+            if (!c.isPlaying) togglePlay()
+            return
+        }
+        // 1) 저장한 조합(프리셋) 이름이 일치하면 그 조합을 적용하고 바로 재생
+        val preset = presets.firstOrNull { it.name.equals(q, ignoreCase = true) }
+            ?: presets.firstOrNull { it.name.contains(q, ignoreCase = true) }
+        if (preset != null) {
+            viewModelScope.launch {
+                selectionDebounceJob?.cancel()
+                scanLock.withLock {
+                    val keys = folderTree.map { it.key }
+                    if (keys.isNotEmpty()) {
+                        val off = HashSet<String>()
+                        for (k in keys) {
+                            val on = when (k) {
+                                in preset.on -> true
+                                in preset.off -> false
+                                else -> parentKey(k)?.let { it !in off } ?: false
+                            }
+                            if (!on) off.add(k)
+                        }
+                        excluded = (excluded - keys.toSet()) + off
+                        markActivePreset(preset.name)
+                        saveSelection()
+                        applySelection()
+                    }
+                    val list = playableTracks
+                    if (list.isNotEmpty()) {
+                        val idx = if (c.shuffleModeEnabled) (0 until list.size).random() else 0
+                        play(idx)
+                    }
+                }
+            }
+            return
+        }
+
+        val list = playableTracks
+        if (list.isEmpty()) return
+
+        // 2) 곡 제목 또는 아티스트 일치
+        val byTrack = list.indexOfFirst {
+            it.title.contains(q, ignoreCase = true) || it.artist.contains(q, ignoreCase = true)
+        }
+        if (byTrack >= 0) {
+            play(byTrack)
+            return
+        }
+
+        // 3) 폴더 이름 일치
+        val folderMatches = list.indices.filter { list[it].folder.contains(q, ignoreCase = true) }
+        if (folderMatches.isNotEmpty()) {
+            val pick = if (c.shuffleModeEnabled) folderMatches.random() else folderMatches.first()
+            play(pick)
+            return
+        }
+
+        // 4) 일치 항목이 없으면 기본 재생
+        if (!c.isPlaying) togglePlay()
     }
 
     fun next() { controller?.seekToNext() }
