@@ -179,8 +179,37 @@ public partial class MainWindow : Window
 
     System.Windows.Forms.ToolStripMenuItem? normItem;   // 트레이 메뉴의 '음량 맞춤' 항목
 
-    /// <summary>폴더 창의 체크 상자가 읽는 현재 값.</summary>
+    /// <summary>설정 창이 읽는 현재 값.</summary>
     public bool NormalizeOn => st.Normalize;
+    public bool SortByDateOn => st.SortByDate;
+    public bool ShowHeadersOn => st.ShowHeaders;
+
+    public static string AppVersion
+    {
+        get
+        {
+            var v = System.Reflection.Assembly.GetExecutingAssembly().GetName().Version;
+            return v == null ? "1.0.0" : $"{v.Major}.{v.Minor}.{v.Build}";
+        }
+    }
+
+    public void SetSortByDate(bool on)
+    {
+        if (st.SortByDate == on) return;
+        st.SortByDate = on;
+        st.Save();
+        ApplySelection(false);
+    }
+
+    public void SetShowHeaders(bool on)
+    {
+        if (st.ShowHeaders == on) return;
+        st.ShowHeaders = on;
+        st.Save();
+        RebuildRows();
+    }
+
+    void Settings_Click(object sender, RoutedEventArgs e) => SettingsWindow.Show(this, this);
 
     public void SetNormalize(bool on)
     {
@@ -448,6 +477,8 @@ public partial class MainWindow : Window
     void ApplySelection(bool first)
     {
         var filtered = scanned.Where(t => !sel.Excluded.Contains(t.FolderKey)).ToList();
+        if (st.SortByDate)
+            filtered.Sort((a, b) => b.Modified.CompareTo(a.Modified));
         foreach (var t in filtered)
         {
             t.Excluded = excludedTracks.Contains(t.FilePath);
@@ -652,12 +683,14 @@ public partial class MainWindow : Window
 
     // ───────────────────────── 목록 ─────────────────────────
 
-    bool AllFolded => all.Count > 0 && all.All(t => collapsed.Contains(t.FolderKey));
+    bool ShowHeadersNow => st.ShowHeaders && !st.SortByDate;
+    bool AllFolded => ShowHeadersNow && all.Count > 0 && all.All(t => collapsed.Contains(t.FolderKey));
 
     void RebuildRows()
     {
         var sv = FindScroll(RowList);
         double offset = sv?.VerticalOffset ?? 0;
+        bool headers = ShowHeadersNow;
 
         var list = new List<Row>(all.Count + 16);
         int i = 0;
@@ -665,10 +698,22 @@ public partial class MainWindow : Window
         {
             var key = all[i].FolderKey;
             int end = i;
-            while (end < all.Count && all[end].FolderKey == key) end++;
-            bool folded = collapsed.Contains(key);
-            list.Add(new HeaderRow { Key = key, Name = all[i].Folder, Count = end - i, Folded = folded });
-            if (!folded) for (int j = i; j < end; j++) list.Add(all[j]);
+            if (headers)
+            {
+                while (end < all.Count && all[end].FolderKey == key) end++;
+                bool folded = collapsed.Contains(key);
+                list.Add(new HeaderRow { Key = key, Name = all[i].Folder, Count = end - i, Folded = folded });
+                if (!folded)
+                {
+                    for (int j = i; j < end; j++) { all[j].ShowFolderSub = false; list.Add(all[j]); }
+                }
+            }
+            else
+            {
+                all[i].ShowFolderSub = true;
+                list.Add(all[i]);
+                end = i + 1;
+            }
             i = end;
         }
         RowList.ItemsSource = list;
@@ -706,6 +751,9 @@ public partial class MainWindow : Window
         HintText.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         EmptyPanel.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
         EmptyText.Text = st.Folders.Count == 0 ? S.AddFolderPrompt : S.NoMusic;
+        bool headers = ShowHeadersNow;
+        FoldCol.Width = headers ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        FoldBtn.Visibility = headers ? Visibility.Visible : Visibility.Collapsed;
         FoldBtn.Content = AllFolded ? S.UnfoldAll : S.FoldAll;
         ApplyCoverOpacity();
         var (selF, totF) = sel.FolderCounts();

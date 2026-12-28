@@ -151,15 +151,19 @@ public sealed class Track : Row, INotifyPropertyChanged
     int _no;
     bool _playing;
     bool _excluded;
+    bool _showFolderSub;
 
     public string Title { get => _title; set { _title = value; Raise(nameof(Title)); Raise(nameof(Display)); } }
-    public string Artist { get => _artist; set { _artist = value; Raise(nameof(Artist)); Raise(nameof(Display)); Raise(nameof(HasArtist)); } }
+    public string Artist { get => _artist; set { _artist = value; Raise(nameof(Artist)); Raise(nameof(Display)); Raise(nameof(HasArtist)); Raise(nameof(Subtitle)); Raise(nameof(HasSubtitle)); } }
     public int No { get => _no; set { _no = value; Raise(nameof(DisplayNo)); } }
     public bool Playing { get => _playing; set { _playing = value; Raise(nameof(Playing)); Raise(nameof(DisplayNo)); } }
     public bool Excluded { get => _excluded; set { _excluded = value; Raise(nameof(Excluded)); } }
+    public bool ShowFolderSub { get => _showFolderSub; set { if (_showFolderSub != value) { _showFolderSub = value; Raise(nameof(Subtitle)); Raise(nameof(HasSubtitle)); } } }
 
     public string DisplayNo => Playing ? "▶" : _no.ToString();
     public bool HasArtist => !string.IsNullOrWhiteSpace(_artist);
+    public string Subtitle => HasArtist ? _artist : (_showFolderSub ? Folder : "");
+    public bool HasSubtitle => !string.IsNullOrWhiteSpace(Subtitle);
     /// <summary>"제목 - 아티스트" (아티스트가 없으면 제목만)</summary>
     public string Display => HasArtist ? $"{_title} - {_artist}" : _title;
 

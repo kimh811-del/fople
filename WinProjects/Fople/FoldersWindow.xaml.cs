@@ -22,16 +22,9 @@ public partial class FoldersWindow : Window
         AddBtn.Content = S.Add;
         SaveBtn.Content = S.SaveCombo;
         CloseBtn.Content = S.Close;
-        NormBox.Content = S.TrayNormalize;
-        NormBox.IsChecked = main.NormalizeOn;
-        // 처음 값을 넣은 뒤에 연결해서, 창을 열 때 괜히 설정이 다시 적용되지 않게 한다
-        NormBox.Checked += Norm_Changed;
-        NormBox.Unchecked += Norm_Changed;
         Closed += (_, _) => { if (dirty) main.CommitSelection(); };
         Refresh(rebuildTree: true);
     }
-
-    void Norm_Changed(object sender, RoutedEventArgs e) => main.SetNormalize(NormBox.IsChecked == true);
 
     void Refresh(bool rebuildTree = false)
     {
@@ -46,9 +39,6 @@ public partial class FoldersWindow : Window
 
         SaveBtn.Visibility = main.Sel.Tree.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         HintText.Visibility = main.Sel.Tree.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        var excludedCount = main.GetExcludedTracks().Count;
-        ExcludedBtn.Content = S.ExcludedTracksBtn(excludedCount);
-        ExcludedBtn.IsEnabled = excludedCount > 0;
 
         PresetPanel.Children.Clear();
         foreach (var p in main.Sel.Presets.ToList())
@@ -174,12 +164,6 @@ public partial class FoldersWindow : Window
         var name = PromptWindow.Ask(this, S.PresetNameTitle, S.PresetNameHint, main.Sel.Active ?? "");
         if (string.IsNullOrWhiteSpace(name)) return;
         main.Sel.SavePreset(name);
-        Refresh();
-    }
-
-    void Excluded_Click(object sender, RoutedEventArgs e)
-    {
-        ExcludedTracksWindow.Show(this, main);
         Refresh();
     }
 
@@ -459,5 +443,126 @@ public sealed class SleepTimerWindow : Window
     public static void Show(Window owner, MainWindow main)
     {
         new SleepTimerWindow(main) { Owner = owner }.ShowDialog();
+    }
+}
+
+/// <summary>앱 설정 창: 정렬, 폴더별 구분 표시, 음량맞춤, 제외된 곡 관리, 버전 표시.</summary>
+public sealed class SettingsWindow : Window
+{
+    readonly MainWindow main;
+    readonly CheckBox groupBox;
+    readonly Button excludedBtn;
+
+    SettingsWindow(MainWindow main)
+    {
+        this.main = main;
+        Title = S.Settings;
+        Width = 380;
+        SizeToContent = SizeToContent.Height;
+        ResizeMode = ResizeMode.NoResize;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        Background = new SolidColorBrush(Color.FromRgb(0x14, 0x19, 0x14));
+        Foreground = new SolidColorBrush(Color.FromRgb(0xE8, 0xF0, 0xE8));
+
+        var panel = new StackPanel { Margin = new Thickness(18) };
+        panel.Children.Add(new TextBlock
+        {
+            Text = S.Settings,
+            FontSize = 16,
+            FontWeight = FontWeights.Bold,
+            Foreground = (Brush)Application.Current.FindResource("LcdGreen"),
+            Margin = new Thickness(0, 0, 0, 14)
+        });
+
+        // 정렬
+        panel.Children.Add(new TextBlock { Text = S.Sort, FontSize = 12, Opacity = 0.7, Margin = new Thickness(0, 0, 0, 6) });
+        var sortRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 14) };
+        var byName = new RadioButton
+        {
+            Content = S.SortName,
+            Foreground = (Brush)Application.Current.FindResource("TextMain"),
+            IsChecked = !main.SortByDateOn,
+            Margin = new Thickness(0, 0, 16, 0),
+            VerticalContentAlignment = VerticalAlignment.Center
+        };
+        var byDate = new RadioButton
+        {
+            Content = S.SortNewest,
+            Foreground = (Brush)Application.Current.FindResource("TextMain"),
+            IsChecked = main.SortByDateOn,
+            VerticalContentAlignment = VerticalAlignment.Center
+        };
+        sortRow.Children.Add(byName);
+        sortRow.Children.Add(byDate);
+        panel.Children.Add(sortRow);
+
+        // 폴더별로 구분 표시
+        groupBox = new CheckBox
+        {
+            Content = S.GroupByFolder,
+            Foreground = (Brush)Application.Current.FindResource("TextMain"),
+            FontSize = 13,
+            IsChecked = main.ShowHeadersOn,
+            IsEnabled = !main.SortByDateOn,
+            Margin = new Thickness(0, 0, 0, 10),
+            VerticalContentAlignment = VerticalAlignment.Center
+        };
+        groupBox.Checked += (_, _) => main.SetShowHeaders(true);
+        groupBox.Unchecked += (_, _) => main.SetShowHeaders(false);
+        panel.Children.Add(groupBox);
+
+        byName.Checked += (_, _) => { main.SetSortByDate(false); groupBox.IsEnabled = true; };
+        byDate.Checked += (_, _) => { main.SetSortByDate(true); groupBox.IsEnabled = false; };
+
+        // 음량맞춤
+        var normBox = new CheckBox
+        {
+            Content = S.TrayNormalize,
+            Foreground = (Brush)Application.Current.FindResource("TextMain"),
+            FontSize = 13,
+            IsChecked = main.NormalizeOn,
+            Margin = new Thickness(0, 0, 0, 14),
+            VerticalContentAlignment = VerticalAlignment.Center
+        };
+        normBox.Checked += (_, _) => main.SetNormalize(true);
+        normBox.Unchecked += (_, _) => main.SetNormalize(false);
+        panel.Children.Add(normBox);
+
+        // 제외된 곡 관리
+        excludedBtn = new Button { HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 0, 0, 16) };
+        excludedBtn.Click += (_, _) => { ExcludedTracksWindow.Show(this, main); RefreshExcludedCount(); };
+        RefreshExcludedCount();
+        panel.Children.Add(excludedBtn);
+
+        // 하단: 버전 표시 + 닫기
+        var footer = new Grid();
+        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        footer.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        footer.Children.Add(new TextBlock
+        {
+            Text = $"{AppInfo.Name} v{MainWindow.AppVersion}",
+            FontFamily = new FontFamily("Consolas"),
+            FontSize = 11,
+            Opacity = 0.5,
+            VerticalAlignment = VerticalAlignment.Center
+        });
+        var closeBtn = new Button { Content = S.Close, IsCancel = true };
+        Grid.SetColumn(closeBtn, 1);
+        footer.Children.Add(closeBtn);
+        panel.Children.Add(footer);
+
+        Content = panel;
+    }
+
+    void RefreshExcludedCount()
+    {
+        int n = main.GetExcludedTracks().Count;
+        excludedBtn.Content = S.ExcludedTracksBtn(n);
+        excludedBtn.IsEnabled = n > 0;
+    }
+
+    public static void Show(Window owner, MainWindow main)
+    {
+        new SettingsWindow(main) { Owner = owner }.ShowDialog();
     }
 }

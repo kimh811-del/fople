@@ -71,4 +71,8 @@
     <string name="sleep_minutes">분</string>
     <string name="sleep_preset_min">%1$d분</string>
     <string name="sleep_preset_hr">%1$d시간</string>
+
+    <!-- 설정 -->
+    <string name="settings">설정</string>
+    <string name="cd_settings">설정</string>
 </resources>

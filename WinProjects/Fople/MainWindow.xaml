@@ -57,12 +57,12 @@
                     <StackPanel Grid.Column="2" VerticalAlignment="Center">
                         <TextBlock x:Name="T" Text="{Binding Title}" FontSize="15" Foreground="{StaticResource TextMain}"
                                    TextTrimming="CharacterEllipsis"/>
-                        <TextBlock x:Name="A" Text="{Binding Artist}" FontSize="12" Foreground="#8CE8F0E8"
+                        <TextBlock x:Name="A" Text="{Binding Subtitle}" FontSize="12" Foreground="#8CE8F0E8"
                                    TextTrimming="CharacterEllipsis">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding HasArtist}" Value="False">
+                                        <DataTrigger Binding="{Binding HasSubtitle}" Value="False">
                                             <Setter Property="Visibility" Value="Collapsed"/>
                                         </DataTrigger>
                                     </Style.Triggers>
@@ -150,6 +150,9 @@
                     <Button Style="{StaticResource IconBtn}" Width="40" Height="40" Click="Folders_Click">
                         <TextBlock Style="{StaticResource GlyphText}" Text="&#xE8B7;" Foreground="{StaticResource LcdGreen}"/>
                     </Button>
+                    <Button Style="{StaticResource IconBtn}" Width="40" Height="40" Click="Settings_Click">
+                        <TextBlock Style="{StaticResource GlyphText}" Text="&#xE713;" FontSize="15" Foreground="#B3E8F0E8"/>
+                    </Button>
                     <Button Style="{StaticResource IconBtn}" Width="40" Height="40" Click="Minimize_Click">
                         <TextBlock Style="{StaticResource GlyphText}" Text="&#xE921;" FontSize="12" Foreground="#B3E8F0E8"/>
                     </Button>
@@ -184,7 +187,7 @@
                     </Grid.RowDefinitions>
                     <Grid Background="#73000000">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition x:Name="FoldCol" Width="*"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
                         <Button x:Name="FoldBtn" Background="Transparent" Foreground="#D97CF29A"

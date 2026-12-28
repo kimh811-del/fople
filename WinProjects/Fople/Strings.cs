@@ -70,4 +70,9 @@ public static class S
     public static string SleepHint => T("시간이 지나면 서서히 줄어든 뒤 일시정지됩니다 (1회성)", "Fades out and pauses when time is up (one-shot)");
     public static string SleepPresetMin(int m) => Ko ? $"{m}분" : $"{m}m";
     public static string SleepPresetHr(int h) => Ko ? $"{h}시간" : $"{h}h";
+    public static string Settings => T("설정", "Settings");
+    public static string Sort => T("정렬", "Sort");
+    public static string SortName => T("이름순", "By name");
+    public static string SortNewest => T("최신 파일순", "Newest first");
+    public static string GroupByFolder => T("폴더별로 구분 표시", "Group by folder");
 }

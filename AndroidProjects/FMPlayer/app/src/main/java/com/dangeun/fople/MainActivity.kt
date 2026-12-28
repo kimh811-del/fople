@@ -211,6 +211,7 @@ fun PlayerScreen(vm: PlayerViewModel) {
     val context = LocalContext.current
     var showFolders by remember { mutableStateOf(false) }
     var showSleep by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
 
     // 알림 권한 (Android 13+)
     val notifLauncher = rememberLauncherForActivityResult(
@@ -300,7 +301,12 @@ fun PlayerScreen(vm: PlayerViewModel) {
                 .fillMaxSize()
                 .systemBarsPadding()
         ) {
-            TopBar(vm, onSleep = { showSleep = true }, onFolders = { showFolders = true })
+            TopBar(
+                vm,
+                onSleep = { showSleep = true },
+                onFolders = { showFolders = true },
+                onSettings = { showSettings = true }
+            )
             HorizontalDivider(color = LcdGreen.copy(alpha = 0.25f))
 
             if (vm.tracks.isEmpty()) {
@@ -407,10 +413,19 @@ fun PlayerScreen(vm: PlayerViewModel) {
     if (showSleep) {
         SleepTimerDialog(vm = vm, onClose = { showSleep = false })
     }
+
+    if (showSettings) {
+        SettingsDialog(vm = vm, onClose = { showSettings = false })
+    }
 }
 
 @Composable
-private fun TopBar(vm: PlayerViewModel, onSleep: () -> Unit, onFolders: () -> Unit) {
+private fun TopBar(
+    vm: PlayerViewModel,
+    onSleep: () -> Unit,
+    onFolders: () -> Unit,
+    onSettings: () -> Unit
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -469,6 +484,13 @@ private fun TopBar(vm: PlayerViewModel, onSleep: () -> Unit, onFolders: () -> Un
             }
             IconButton(onClick = onFolders) {
                 Icon(painterResource(R.drawable.ic_folder), contentDescription = stringResource(R.string.folder_list), tint = LcdGreen)
+            }
+            IconButton(onClick = onSettings) {
+                Icon(
+                    painterResource(R.drawable.ic_settings),
+                    contentDescription = stringResource(R.string.cd_settings),
+                    tint = TextMain.copy(alpha = 0.75f)
+                )
             }
         }
     }
@@ -929,7 +951,6 @@ private fun FolderDialog(vm: PlayerViewModel, onAdd: () -> Unit, onClose: () -> 
     var askName by remember { mutableStateOf(false) }
     var presetName by remember { mutableStateOf("") }
     var deleteTarget by remember { mutableStateOf<String?>(null) }
-    var showExcluded by remember { mutableStateOf(false) }
 
     if (askName) {
         AlertDialog(
@@ -956,7 +977,7 @@ private fun FolderDialog(vm: PlayerViewModel, onAdd: () -> Unit, onClose: () -> 
         return
     }
 
-        deleteTarget?.let { name ->
+    deleteTarget?.let { name ->
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
             title = { Text(stringResource(R.string.preset_delete_title)) },
@@ -968,52 +989,6 @@ private fun FolderDialog(vm: PlayerViewModel, onAdd: () -> Unit, onClose: () -> 
             },
             dismissButton = {
                 TextButton(onClick = { deleteTarget = null }) { Text(stringResource(R.string.cancel)) }
-            }
-        )
-        return
-    }
-
-    if (showExcluded) {
-        AlertDialog(
-            onDismissRequest = { showExcluded = false },
-            title = { Text(stringResource(R.string.excluded_tracks_title)) },
-            text = {
-                val items = vm.excludedTracks
-                if (items.isEmpty()) {
-                    Text(stringResource(R.string.no_excluded_tracks), color = TextMain.copy(alpha = 0.6f))
-                } else {
-                    Column(Modifier.verticalScroll(rememberScrollState())) {
-                        items.forEach { e ->
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    e.display,
-                                    modifier = Modifier.weight(1f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    fontSize = 14.sp
-                                )
-                                TextButton(onClick = { vm.restoreExcludedTrack(e.id) }) {
-                                    Text(stringResource(R.string.restore))
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                if (vm.excludedTracks.isNotEmpty()) {
-                    TextButton(onClick = { vm.restoreAllExcludedTracks() }) {
-                        Text(stringResource(R.string.restore_all))
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showExcluded = false }) { Text(stringResource(R.string.close)) }
             }
         )
         return
@@ -1157,16 +1132,73 @@ private fun FolderDialog(vm: PlayerViewModel, onAdd: () -> Unit, onClose: () -> 
                         }
                     }
                 }
-                OutlinedButton(
-                    onClick = { showExcluded = true },
-                    enabled = vm.excludedTracks.isNotEmpty(),
-                    modifier = Modifier.padding(top = 6.dp)
-                ) {
-                    Text(stringResource(R.string.excluded_tracks_btn, vm.excludedTracks.size))
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.close)) } }
+    )
+}
+
+@Composable
+private fun SettingsDialog(vm: PlayerViewModel, onClose: () -> Unit) {
+    val context = LocalContext.current
+    var showExcluded by remember { mutableStateOf(false) }
+    val versionName = remember {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+        }.getOrDefault("")
+    }
+
+    if (showExcluded) {
+        AlertDialog(
+            onDismissRequest = { showExcluded = false },
+            title = { Text(stringResource(R.string.excluded_tracks_title)) },
+            text = {
+                val items = vm.excludedTracks
+                if (items.isEmpty()) {
+                    Text(stringResource(R.string.no_excluded_tracks), color = TextMain.copy(alpha = 0.6f))
+                } else {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        items.forEach { e ->
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    e.display,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    fontSize = 14.sp
+                                )
+                                TextButton(onClick = { vm.restoreExcludedTrack(e.id) }) {
+                                    Text(stringResource(R.string.restore))
+                                }
+                            }
+                        }
+                    }
                 }
+            },
+            confirmButton = {
+                if (vm.excludedTracks.isNotEmpty()) {
+                    TextButton(onClick = { vm.restoreAllExcludedTracks() }) {
+                        Text(stringResource(R.string.restore_all))
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExcluded = false }) { Text(stringResource(R.string.close)) }
+            }
+        )
+        return
+    }
 
-                HorizontalDivider(Modifier.padding(vertical = 12.dp))
-
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.settings)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(stringResource(R.string.sort), fontSize = 13.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
@@ -1185,6 +1217,22 @@ private fun FolderDialog(vm: PlayerViewModel, onAdd: () -> Unit, onClose: () -> 
                 }
                 OptionSwitch(stringResource(R.string.normalize_volume), vm.normalize) {
                     vm.updateNormalize(it)
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { showExcluded = true },
+                    enabled = vm.excludedTracks.isNotEmpty()
+                ) {
+                    Text(stringResource(R.string.excluded_tracks_btn, vm.excludedTracks.size))
+                }
+                if (versionName.isNotEmpty()) {
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        "FOPLE v$versionName",
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        color = TextMain.copy(alpha = 0.5f)
+                    )
                 }
             }
         },

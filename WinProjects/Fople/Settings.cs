@@ -62,6 +62,8 @@ public sealed class Settings
     public int Repeat { get; set; }          // 0 끔, 1 전체 반복, 2 한 곡 반복
     public double Volume { get; set; } = 0.8;
     public bool Normalize { get; set; } = false;  // 곡마다 음량 맞춤 (기본 꺼짐)
+    public bool SortByDate { get; set; } = false; // 최신 파일순 정렬 (기본 이름순)
+    public bool ShowHeaders { get; set; } = true; // 폴더별로 구분 표시
     public int SleepMinutes { get; set; } = 30;   // 취침 타이머 마지막 설정 시간(분), 동작은 1회성
     public List<string> Collapsed { get; set; } = new();
 

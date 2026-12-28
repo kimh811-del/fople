@@ -10,7 +10,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>Fople</AssemblyName>
     <RootNamespace>Fople</RootNamespace>
-    <Version>0.1.0</Version>
+    <Version>1.0.5</Version>
     <ApplicationIcon>Assets\fople.ico</ApplicationIcon>
   </PropertyGroup>
 

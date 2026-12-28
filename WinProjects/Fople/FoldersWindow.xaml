@@ -73,15 +73,10 @@
                 </ItemsControl>
             </ScrollViewer>
 
-            <StackPanel Grid.Row="4" Margin="0,12,0,0">
-                <CheckBox x:Name="NormBox" Margin="0,0,0,10" Foreground="{StaticResource TextMain}" FontSize="13"
-                          VerticalContentAlignment="Center"/>
-                <StackPanel Orientation="Horizontal">
-                    <Button x:Name="AddBtn" Margin="0,0,8,0" Click="Add_Click"/>
-                    <Button x:Name="SaveBtn" Margin="0,0,8,0" Click="SavePreset_Click"/>
-                    <Button x:Name="ExcludedBtn" Margin="0,0,8,0" Click="Excluded_Click"/>
-                    <Button x:Name="CloseBtn" Click="Close_Click"/>
-                </StackPanel>
+            <StackPanel Grid.Row="4" Orientation="Horizontal" Margin="0,12,0,0">
+                <Button x:Name="AddBtn" Margin="0,0,8,0" Click="Add_Click"/>
+                <Button x:Name="SaveBtn" Margin="0,0,8,0" Click="SavePreset_Click"/>
+                <Button x:Name="CloseBtn" Click="Close_Click"/>
             </StackPanel>
         </Grid>
     </Border>
