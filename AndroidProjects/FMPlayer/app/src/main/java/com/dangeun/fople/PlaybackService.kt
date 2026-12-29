@@ -84,25 +84,43 @@ class PlaybackService : MediaSessionService() {
         return s
     }
 
-    /** 들은 곡을 앞에, 안 들은 곡을 뒤에 두도록 섞기 순서를 맞춘다. selectCurrent면 지금 곡을 들은 곡의 맨 끝으로 옮긴다. */
-    private fun applyOrder(selectCurrent: Boolean) {
+    /**
+     * 들은 곡(played)을 앞에, 안 들은 곡(rest)을 뒤에 두도록 섞기 순서를 맞춘다 (Windows PlayOrder와 동일 규칙).
+     * - selectCurrent: 지금 곡을 들은 곡 맨 끝으로 옮겨 다음 곡이 항상 안 들은 곡에서 나오게 한다.
+     * - reshuffleRest: 안 들은 곡을 새로 무작위 섞기 한다 (셔플을 켤 때).
+     * - 새로 추가된 곡(missing)은 맨 끝이 아니라 안 들은 곡(rest) 사이의 랜덤 위치에 끼워 넣는다.
+     */
+    private fun applyOrder(selectCurrent: Boolean, reshuffleRest: Boolean = false) {
         val n = player.mediaItemCount
         if (n == 0) return
         val idx = HashMap<String, Int>(n * 2)
         for (i in 0 until n) idx[player.getMediaItemAt(i).mediaId] = i
+
+        // 현재 큐에 없는 오래된 기록은 정리한다 (폴더 제거/곡 제외 등)
+        played.retainAll(idx.keys)
+
         val curId = player.currentMediaItem?.mediaId
-        if (curId != null) {
+        if (curId != null && curId in idx) {
             if (selectCurrent) played.remove(curId)
             if (!played.contains(curId)) played.add(curId)
         }
+
         val head = played.mapNotNull { idx[it] }
         val headSet = head.toHashSet()
         val prev = currentOrder()
-        val rest = prev.filter { it !in headSet }
-        val restSet = rest.toHashSet()
-        val missing = (0 until n).filter { it !in headSet && it !in restSet }
-        val order = head + rest + missing
-        if (order != prev) {
+        val rest: List<Int> = if (reshuffleRest) {
+            (0 until n).filter { it !in headSet }.shuffled()
+        } else {
+            val kept = prev.filter { it !in headSet }.toMutableList()
+            val keptSet = kept.toHashSet()
+            val missing = (0 until n).filter { it !in headSet && it !in keptSet }
+            for (m in missing) {
+                kept.add((0..kept.size).random(), m)
+            }
+            kept
+        }
+        val order = head + rest
+        if (reshuffleRest || order != prev) {
             player.setShuffleOrder(ShuffleOrder.DefaultShuffleOrder(order.toIntArray(), System.nanoTime()))
         }
         savePlayed()
@@ -340,8 +358,8 @@ class PlaybackService : MediaSessionService() {
 
     private val listener = object : Player.Listener {
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
-            // 들은 곡은 그대로 두고, 안 들은 곡만 새로 섞는다
-            if (shuffleModeEnabled) applyOrder(false)
+            // 들은 곡은 그대로 두고, 지금 곡을 들은 곡 끝으로 맞춘 뒤 안 들은 곡만 새로 섞는다
+            if (shuffleModeEnabled) applyOrder(selectCurrent = true, reshuffleRest = true)
         }
 
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
@@ -534,6 +552,11 @@ class PlaybackService : MediaSessionService() {
                     prevIndex = startIndex
                     loadPlayed()
                     val items = tracks.map { it.toMediaItem() }
+                    if (st.shuffle) {
+                        handler.post {
+                            if (player.shuffleModeEnabled) applyOrder(selectCurrent = true, reshuffleRest = false)
+                        }
+                    }
                     return Futures.immediateFuture(
                         MediaSession.MediaItemsWithStartPosition(items, startIndex, startPos)
                     )
@@ -554,10 +577,10 @@ class PlaybackService : MediaSessionService() {
         val idx = tracks.indexOfFirst { it.id == id }
         if (idx < 0) return
         player.setMediaItems(tracks.map { it.toMediaItem() }, idx, st.positionMs)
-        // 들은 곡 기록을 이어서 쓴다
+        // 들은 곡 기록을 이어서 쓴다 (지금 곡을 들은 곡 끝으로 맞춰 다음 곡이 안 들은 곡에서 나오게 함)
         prevIndex = idx
         loadPlayed()
-        if (st.shuffle) applyOrder(false)
+        if (st.shuffle) applyOrder(selectCurrent = true, reshuffleRest = false)
         else {
             played.remove(id)
             played.add(id)
