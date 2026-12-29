@@ -37,30 +37,22 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    // ---- 섞기: 이번 바퀴에서 들은 곡 ----
-    // 섞기 순서는 (들은 곡, 들은 순서) + (안 들은 곡, 섞인 순서)로 유지한다.
-    // 곡을 직접 고르거나, 폴더가 바뀌거나, 섞기를 껐다 켜거나, 앱을 다시 열어도 들은 기록은 지우지 않는다.
-    // 한 바퀴를 다 돌고 전체 반복으로 처음으로 돌아올 때만 새로 시작한다.
-    private val played = ArrayList<String>()
-    private val playedFile by lazy { java.io.File(filesDir, "played.txt") }
+    // ---- 섞기: Windows PlayOrder와 동일한 재생 순서·들은 곡 관리 ----
+    private val po = PlayOrder()
+    private var savedOrder: OrderStore.Saved? = null
+    private var syncingOrder = false
+    private var prevIndex = -1   // 직전에 재생하던 곡의 번호 (한 바퀴 끝 판단용)
+    private var prevId: String? = null
     private val saver = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val artLoader = java.util.concurrent.Executors.newSingleThreadExecutor()
 
-    private fun loadPlayed() {
-        played.clear()
-        try {
-            if (playedFile.exists()) played.addAll(playedFile.readLines().filter { it.isNotEmpty() }.distinct())
-        } catch (_: Exception) {
-        }
-    }
-
-    private fun savePlayed() {
-        val snap = ArrayList(played)
+    private fun saveOrder() {
+        val shuf = po.shuffle
+        val playedSnap = ArrayList(po.played)
+        val orderSnap = if (shuf) ArrayList(po.order) else null
+        val app = applicationContext
         saver.execute {
-            try {
-                playedFile.writeText(snap.joinToString("\n"))
-            } catch (_: Exception) {
-            }
+            OrderStore.save(app, shuf, playedSnap, orderSnap)
         }
     }
 
@@ -77,73 +69,56 @@ class PlaybackService : MediaSessionService() {
         return out
     }
 
-    private fun queueIds(): HashSet<String> {
+    private fun queueIdList(): List<String> {
         val n = player.mediaItemCount
-        val s = HashSet<String>(n * 2)
-        for (i in 0 until n) s.add(player.getMediaItemAt(i).mediaId)
-        return s
+        return List(n) { player.getMediaItemAt(it).mediaId }
     }
 
-    /**
-     * 들은 곡(played)을 앞에, 안 들은 곡(rest)을 뒤에 두도록 섞기 순서를 맞춘다 (Windows PlayOrder와 동일 규칙).
-     * - selectCurrent: 지금 곡을 들은 곡 맨 끝으로 옮겨 다음 곡이 항상 안 들은 곡에서 나오게 한다.
-     * - reshuffleRest: 안 들은 곡을 새로 무작위 섞기 한다 (셔플을 켤 때).
-     * - 새로 추가된 곡(missing)은 맨 끝이 아니라 안 들은 곡(rest) 사이의 랜덤 위치에 끼워 넣는다.
-     */
-    private fun applyOrder(selectCurrent: Boolean, reshuffleRest: Boolean = false) {
-        val n = player.mediaItemCount
-        if (n == 0) return
-        val idx = HashMap<String, Int>(n * 2)
-        for (i in 0 until n) idx[player.getMediaItemAt(i).mediaId] = i
-
-        // 현재 큐에 없는 오래된 기록은 정리한다 (폴더 제거/곡 제외 등)
-        played.retainAll(idx.keys)
-
-        val curId = player.currentMediaItem?.mediaId
-        if (curId != null && curId in idx) {
-            if (selectCurrent) played.remove(curId)
-            if (!played.contains(curId)) played.add(curId)
-        }
-
-        val head = played.mapNotNull { idx[it] }
-        val headSet = head.toHashSet()
-        val prev = currentOrder()
-        val rest: List<Int> = if (reshuffleRest) {
-            (0 until n).filter { it !in headSet }.shuffled()
+    private fun ensureOrderInitialized(allIds: List<String>, shuffle: Boolean, curId: String?) {
+        if (allIds.isEmpty()) return
+        if (po.order.isEmpty()) {
+            val saved = savedOrder
+            val useSaved = saved != null && saved.shuffle == shuffle
+            po.restore(
+                all = allIds,
+                shuffle = shuffle,
+                savedPlayed = if (useSaved) saved!!.played else null,
+                savedOrder = if (useSaved) saved!!.order else null,
+                current = curId
+            )
+            savedOrder = null
         } else {
-            val kept = prev.filter { it !in headSet }.toMutableList()
-            val keptSet = kept.toHashSet()
-            val missing = (0 until n).filter { it !in headSet && it !in keptSet }
-            for (m in missing) {
-                kept.add((0..kept.size).random(), m)
-            }
-            kept
+            po.updateLibrary(allIds, currentOverride = curId)
         }
-        val order = head + rest
-        if (reshuffleRest || order != prev) {
-            player.setShuffleOrder(ShuffleOrder.DefaultShuffleOrder(order.toIntArray(), System.nanoTime()))
-        }
-        savePlayed()
     }
 
-    /** 한 바퀴가 끝났다: 기록을 지우고 지금 곡을 맨 앞에 두고 나머지를 새로 섞는다. */
-    private fun newRound() {
+    /** PlayOrder의 순서를 ExoPlayer의 ShuffleOrder에 동기적으로 반영하고 order.json에 저장한다. */
+    private fun syncShuffleToPlayer() {
         val n = player.mediaItemCount
         if (n == 0) return
-        val cur = player.currentMediaItemIndex.coerceIn(0, n - 1)
-        played.clear()
-        player.currentMediaItem?.mediaId?.let { played.add(it) }
-        val order = listOf(cur) + (0 until n).filter { it != cur }.shuffled()
-        player.setShuffleOrder(ShuffleOrder.DefaultShuffleOrder(order.toIntArray(), System.nanoTime()))
-        savePlayed()
-    }
-
-    private var prevIndex = -1   // 직전에 재생하던 곡의 번호 (한 바퀴 끝 판단용)
-
-    private val reorder = Runnable { if (player.shuffleModeEnabled) applyOrder(false) }
-    private fun scheduleReorder() {
-        handler.removeCallbacks(reorder)
-        handler.post(reorder)
+        if (player.shuffleModeEnabled) {
+            val idx = HashMap<String, Int>(n * 2)
+            for (i in 0 until n) idx[player.getMediaItemAt(i).mediaId] = i
+            val indices = ArrayList<Int>(n)
+            val seen = BooleanArray(n)
+            for (id in po.order) {
+                val i = idx[id] ?: continue
+                if (!seen[i]) {
+                    seen[i] = true
+                    indices.add(i)
+                }
+            }
+            for (i in 0 until n) if (!seen[i]) indices.add(i)
+            if (indices != currentOrder()) {
+                syncingOrder = true
+                try {
+                    player.setShuffleOrder(ShuffleOrder.DefaultShuffleOrder(indices.toIntArray(), System.nanoTime()))
+                } finally {
+                    syncingOrder = false
+                }
+            }
+        }
+        saveOrder()
     }
 
     // ---- 음량 맞춤: 큰 곡은 볼륨을 줄이고 작은 곡은 LoudnessEnhancer로 안전하게 키운다 ----
@@ -359,14 +334,25 @@ class PlaybackService : MediaSessionService() {
     private val listener = object : Player.Listener {
         override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) {
             // 들은 곡은 그대로 두고, 지금 곡을 들은 곡 끝으로 맞춘 뒤 안 들은 곡만 새로 섞는다
-            if (shuffleModeEnabled) applyOrder(selectCurrent = true, reshuffleRest = true)
+            val allIds = queueIdList()
+            if (allIds.isEmpty()) return
+            if (po.order.isEmpty()) {
+                ensureOrderInitialized(allIds, shuffleModeEnabled, player.currentMediaItem?.mediaId)
+            } else {
+                po.setShuffle(allIds, shuffleModeEnabled)
+            }
+            syncShuffleToPlayer()
         }
 
         override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
             handler.removeCallbacks(enqueueAll)
             handler.postDelayed(enqueueAll, 2000)
-            // 폴더 추가/삭제로 목록이 바뀌면 들은 곡 기록에 맞게 순서를 다시 맞춘다
-            if (player.shuffleModeEnabled) scheduleReorder()
+            if (syncingOrder) return
+            val allIds = queueIdList()
+            if (allIds.isEmpty()) return
+            // 폴더 추가/삭제로 목록이 바뀌면 순서·기록은 유지하고 새 곡만 안 들은 구간에 랜덤 삽입
+            ensureOrderInitialized(allIds, player.shuffleModeEnabled, player.currentMediaItem?.mediaId)
+            syncShuffleToPlayer()
         }
 
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -392,20 +378,22 @@ class PlaybackService : MediaSessionService() {
                 prevIndex == tl.getLastWindowIndex(shuf) &&
                 player.currentMediaItemIndex == tl.getFirstWindowIndex(shuf) &&
                 reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED
+            val lastId = prevId
             prevIndex = player.currentMediaItemIndex
+            prevId = id
+            val allIds = queueIdList()
+            if (allIds.isEmpty()) return
             if (wrapped) {
-                newRound()
-            } else if (shuf) {
-                // 안 들은 곡이면 들은 곡에 더한다. 이미 들은 곡으로 돌아간 것(이전/다음)이면 그대로 둔다
-                if (!played.contains(id)) {
-                    played.add(id)
-                    savePlayed()
-                    scheduleReorder()
+                po.newRoundStartingAt(allIds, id, avoidNext = lastId)
+                syncShuffleToPlayer()
+            } else if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
+                if (po.order.isEmpty()) {
+                    ensureOrderInitialized(allIds, shuf, id)
+                } else {
+                    val p = po.order.indexOf(id)
+                    if (p >= 0) po.navigate(p) else po.select(id)
                 }
-            } else {
-                played.remove(id)
-                played.add(id)
-                savePlayed()
+                syncShuffleToPlayer()
             }
         }
 
@@ -474,6 +462,7 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
 
+        savedOrder = OrderStore.load(this)
         saveSleepWall(0L)
         restore()
         player.addListener(listener)
@@ -514,8 +503,14 @@ class PlaybackService : MediaSessionService() {
                 ): ListenableFuture<SessionResult> {
                     when (customCommand.customAction) {
                         CMD_FRESH_ORDER -> {
-                            // 목록에서 곡을 눌렀을 때: 그 곡을 지금 곡으로 삼고, 들은 곡 기록과 나머지 순서는 그대로 둔다
-                            if (player.shuffleModeEnabled) applyOrder(true)
+                            // 목록에서 곡을 눌렀을 때: 그 곡을 지금 곡(들은 곡 맨 끝)으로 삼고 나머지는 유지
+                            val allIds = queueIdList()
+                            val curId = player.currentMediaItem?.mediaId
+                            if (allIds.isNotEmpty() && curId != null) {
+                                if (po.order.isEmpty()) ensureOrderInitialized(allIds, player.shuffleModeEnabled, curId)
+                                else po.select(curId)
+                                syncShuffleToPlayer()
+                            }
                             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
                         }
                         CMD_SLEEP_START -> {
@@ -550,12 +545,13 @@ class PlaybackService : MediaSessionService() {
                     val startIndex = if (found >= 0) found else if (st.shuffle) (0 until tracks.size).random() else 0
                     val startPos = if (found >= 0) st.positionMs.coerceAtLeast(0L) else C.TIME_UNSET
                     prevIndex = startIndex
-                    loadPlayed()
+                    val startId = tracks[startIndex].id
+                    prevId = startId
+                    val allIds = tracks.map { it.id }
+                    ensureOrderInitialized(allIds, st.shuffle, startId)
                     val items = tracks.map { it.toMediaItem() }
                     if (st.shuffle) {
-                        handler.post {
-                            if (player.shuffleModeEnabled) applyOrder(selectCurrent = true, reshuffleRest = false)
-                        }
+                        handler.post { syncShuffleToPlayer() }
                     }
                     return Futures.immediateFuture(
                         MediaSession.MediaItemsWithStartPosition(items, startIndex, startPos)
@@ -577,14 +573,11 @@ class PlaybackService : MediaSessionService() {
         val idx = tracks.indexOfFirst { it.id == id }
         if (idx < 0) return
         player.setMediaItems(tracks.map { it.toMediaItem() }, idx, st.positionMs)
-        // 들은 곡 기록을 이어서 쓴다 (지금 곡을 들은 곡 끝으로 맞춰 다음 곡이 안 들은 곡에서 나오게 함)
+        // 저장된 order.json을 이어서 복원 (현재 곡은 들은 곡 맨 끝으로 맞춰 다음 곡이 안 들은 곡에서 나오게 함)
         prevIndex = idx
-        loadPlayed()
-        if (st.shuffle) applyOrder(selectCurrent = true, reshuffleRest = false)
-        else {
-            played.remove(id)
-            played.add(id)
-        }
+        prevId = id
+        ensureOrderInitialized(tracks.map { it.id }, st.shuffle, id)
+        syncShuffleToPlayer()
         player.prepare()
     }
 
